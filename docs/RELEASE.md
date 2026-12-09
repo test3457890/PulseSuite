@@ -4,6 +4,19 @@
 
 The repository currently distributes source only. GitHub source ZIPs are not installers. No versioned compiled executable, signed installer, official binary release, license grant or independent security certification is claimed.
 
+## Update a Windows source checkout
+
+Exit PulseClick before applying a source update. Reopen the AutoHotkey v2 source from the same checkout using the README instructions when the update succeeds. The updater does not run PulseClick or send any keystrokes.
+
+Run these from the project folder. The first command checks the official GitHub repository. The second applies a fast-forward to a clean `main` checkout.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/update-source.ps1
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/update-source.ps1 -Apply
+```
+
+Keep a normal Git clone for source updates. If you use a downloaded ZIP, get a fresh source copy and move your own settings and data using this project's backup instructions.
+
 ## Release gates
 
 - Review the exact source commit and dependency versions.

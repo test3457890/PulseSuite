@@ -25,11 +25,11 @@
 
 - Branch: `feat/accessible-schedule-status-and-focus-guards`
 - Baseline `main` SHA: `aa98efdd229a8f6bc0305200af17869ab1d69842`
-- Feature commit SHA: pending commit.
+- Feature commit SHA: `49b15f513b9baac188dfb54eb36993b54906a2a7`
 
 ## Pull request link
 
-- Pending Draft PR creation after push.
+- https://github.com/test3457890/PulseSuite/pull/7 (Draft PR #7)
 
 ## Tests performed and actual results
 

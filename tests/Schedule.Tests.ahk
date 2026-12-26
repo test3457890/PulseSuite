@@ -31,7 +31,30 @@ try {
     catch Error
         duplicate := true
     AssertEqual(duplicate, true)
-    FileAppend("Schedule tests passed (11 assertions).\n", "*")
+    badDue := false
+    try s.Arm("bad-timestamp")
+    catch ValueError
+        badDue := true
+    AssertEqual(badDue, true)
+    s.Cancel()
+    s.Arm("20261129180100", "20261129180000")
+    AssertEqual(s.RemainingSeconds("20261129180045"), 15)
+    AssertEqual(s.RemainingSeconds("20261129180105"), 0)
+    ; Clock rollback greater than 60 seconds expires instead of stalling.
+    AssertEqual(s.Poll("20261129175859"), "expired")
+    AssertEqual(s.Armed, false)
+    AssertEqual(s.RemainingSeconds("20261129180000"), 0)
+    ; Target safety checks restricted strictly to bundled local test window and control.
+    AssertEqual(EvaluateTargetSafety(0, 100, 100, 50, 50, 200, 200), "Target not captured.")
+    AssertEqual(EvaluateTargetSafety(99, 100, 99, 50, 50, 200, 200), "Bundled test target mismatch.")
+    AssertEqual(EvaluateTargetSafety(100, 100, 999, 50, 50, 200, 200), "Target not active.")
+    AssertEqual(EvaluateTargetSafety(100, 100, 100, 51, 50, 200, 200), "Target process changed.")
+    AssertEqual(EvaluateTargetSafety(100, 100, 100, 50, 50, 201, 200), "Test text box not focused.")
+    AssertEqual(EvaluateTargetSafety(100, 100, 100, 50, 50, 200, 200), "ok")
+    ; Accessible status prefixes.
+    AssertEqual(FormatScheduleStatus("Ready.", true), "[Dry run] Ready.")
+    AssertEqual(FormatScheduleStatus("Armed.", false, "Focus box."), "[Live key] Armed. Focus box.")
+    FileAppend("Schedule tests passed (26 assertions).\n", "*")
     ExitApp(0)
 } catch as err {
     FileAppend(err.Message "\n", "**")

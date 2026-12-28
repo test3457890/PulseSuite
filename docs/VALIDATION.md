@@ -3,7 +3,7 @@
 This public source preview is derived from the recovered AutoHotkey project. It is not the complete original application. The original archive remains separate.
 
 ## Automated coverage
-Run `tests/Schedule.Tests.ahk` using AutoHotkey v2. The tests cover same-day scheduling, rollover, invalid times, exactly-once consumption, cancellation, late expiry and duplicate arming.
+Run `tests/Schedule.Tests.ahk` using AutoHotkey v2. The expanded suite (`26` assertions) covers same-day scheduling, rollover, invalid times, malformed `Arm` timestamps, `RemainingSeconds`, exactly-once consumption, cancellation, late and clock-rollback expiry, duplicate arming, all `EvaluateTargetSafety` focus/PID/target branches, and `FormatScheduleStatus` accessible mode prefixes. Windows runtime execution runs in GitHub Actions `windows-validation.yml`.
 
 ## Recorded evidence
 

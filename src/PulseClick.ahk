@@ -39,10 +39,11 @@ global armBtn := app.AddButton("x+10 w153 Disabled", "Arm schedule")
 global cancelBtn := app.AddButton("x+10 w153 Disabled", "Cancel")
 global testBtn := app.AddButton("xm y+12 w153 Disabled", "Test in 5 seconds")
 app.AddGroupBox("xm y+16 w480 h92 section", "STATUS")
-global statusText := app.AddText("xs+12 ys+24 w456 h58", "Ready. Dry run is enabled by default.")
+global statusText := app.AddText("xs+12 ys+24 w456 h58", FormatScheduleStatus("Ready.", true, "Dry run is enabled by default."))
 app.AddGroupBox("xm y+16 w480 h66 section", "SAFETY")
 app.AddText("xs+12 ys+24 w456 h36", "One action only. No external targets. Stops if focus changes.")
 app.AddText("xm y+16 w480", "Ctrl+Alt+C cancels | Ctrl+Alt+Q quits")
+dryRunBox.OnEvent("Click", UpdateModeStatus)
 captureBtn.OnEvent("Click", CaptureTarget)
 armBtn.OnEvent("Click", ArmClick)
 cancelBtn.OnEvent("Click", CancelSchedule)
@@ -52,8 +53,15 @@ Hotkey("^!c", CancelSchedule)
 Hotkey("^!q", (*) => ExitApp())
 app.Show("AutoSize")
 
+UpdateModeStatus(*) {
+    global dryRunBox, job
+    if job.Armed
+        return
+    SetStatus(FormatScheduleStatus("Mode updated.", dryRunBox.Value = 1, "No schedule armed."))
+}
+
 CaptureTarget(*) {
-    global captured, testWindow, testEdit, targetText, job
+    global captured, testWindow, testEdit, targetText, job, dryRunBox
     if job.Armed
         return
     testWindow.Show("AutoSize x20 y20")
@@ -61,7 +69,7 @@ CaptureTarget(*) {
     captured := testWindow.Hwnd
     targetText.Value := "Bundled test window only. Return here to arm."
     SetControlsWhileArmed(false)
-    SetStatus("Target ready. Configure and arm a single action.")
+    SetStatus(FormatScheduleStatus("Target ready.", dryRunBox.Value = 1, "Configure and arm a single action."))
 }
 
 CloseTarget(*) {
@@ -81,7 +89,7 @@ ArmClick(ctrl := "", info := "", quick := false) {
     try {
         due := quick ? DateAdd(A_Now, 5, "Seconds") : GetNextScheduleTime(A_Now, Trim(timeEdit.Value))
     } catch as err {
-        SetStatus(err.Message)
+        SetStatus(FormatScheduleStatus("Invalid schedule.", dryRunBox.Value = 1, err.Message))
         return
     }
     chosenKey := keyChoice.Text = "NumpadEnter" ? "{NumpadEnter}" : "{Enter}"
@@ -91,32 +99,32 @@ ArmClick(ctrl := "", info := "", quick := false) {
     if quick
         due := DateAdd(A_Now, 5, "Seconds")
     else if due <= A_Now {
-        SetStatus("Scheduled time passed during confirmation. Arm again.")
+        SetStatus(FormatScheduleStatus("Not armed.", dryRun, "Scheduled time passed during confirmation. Arm again."))
         return
     }
-    job.Arm(due)
+    job.Arm(due, A_Now)
     SetControlsWhileArmed(true)
-    SetStatus("Armed for " FormatTime(due, "yyyy-MM-dd HH:mm:ss") ". Focus the local test text box.")
+    SetStatus(FormatScheduleStatus("Armed for " FormatTime(due, "yyyy-MM-dd HH:mm:ss") ".", dryRun, "Focus the local test text box. Ctrl+Alt+C cancels."))
     SetTimer(CheckSchedule, 100)
 }
 
 CancelSchedule(*) {
-    global job
+    global job, dryRunBox
     job.Cancel()
     SetTimer(CheckSchedule, 0)
     SetControlsWhileArmed(false)
-    SetStatus("Canceled. No pending action.")
+    SetStatus(FormatScheduleStatus("Canceled.", dryRunBox.Value = 1, "No pending action."))
 }
 
 CheckSchedule() {
-    global job
+    global job, dryRun
     Critical "On"
     state := job.Poll(A_Now)
     if state = "waiting"
         return
     SetTimer(CheckSchedule, 0)
     if state = "expired"
-        SetStatus("Expired after clock change or delay. No input sent.")
+        SetStatus(FormatScheduleStatus("Expired.", dryRun, "Clock change or delay exceeded threshold. No input sent."))
     else
         RunOneShotAction()
     SetControlsWhileArmed(false)
@@ -125,22 +133,23 @@ CheckSchedule() {
 RunOneShotAction() {
     global captured, testWindow, testEdit, dryRun, chosenKey, actions
     try {
-        if !captured || captured != testWindow.Hwnd || !WinActive("ahk_id " captured)
-            throw Error("Target not active.")
-        if WinGetPID("ahk_id " captured) != DllCall("GetCurrentProcessId", "UInt")
-            throw Error("Target process changed.")
-        if ControlGetFocus("ahk_id " captured) != testEdit.Hwnd
-            throw Error("Test text box not focused.")
+        activeHwnd := WinActive("A") ? WinExist("A") : 0
+        targetPid := captured ? WinGetPID("ahk_id " captured) : 0
+        currentPid := DllCall("GetCurrentProcessId", "UInt")
+        focusedHwnd := captured ? ControlGetFocus("ahk_id " captured) : 0
+        safety := EvaluateTargetSafety(captured, testWindow.Hwnd, activeHwnd, targetPid, currentPid, focusedHwnd, testEdit.Hwnd)
+        if safety != "ok"
+            throw Error(safety)
         if dryRun {
-            SetStatus("Dry run passed. No input sent.")
+            SetStatus(FormatScheduleStatus("Dry run passed.", true, "No input sent."))
             return
         }
         ; Direct only to the owned control, never to the global input stream.
         ControlSend(chosenKey, testEdit.Hwnd, "ahk_id " captured)
         actions += 1
-        SetStatus("One key dispatched to test control. Session actions: " actions)
+        SetStatus(FormatScheduleStatus("One key dispatched to test control.", false, "Session actions: " actions))
     } catch as err {
-        SetStatus("Stopped: " err.Message)
+        SetStatus(FormatScheduleStatus("Stopped.", dryRun, err.Message))
     }
 }
 

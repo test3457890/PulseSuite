@@ -31,11 +31,15 @@ try {
     catch Error
         duplicate := true
     AssertEqual(duplicate, true)
+    AssertEqual(s.Armed, true)
+    AssertEqual(s.Due, "20261129180100")
+    s.Cancel()
     badDue := false
     try s.Arm("bad-timestamp")
     catch ValueError
         badDue := true
     AssertEqual(badDue, true)
+    AssertEqual(s.Armed, false)
     s.Cancel()
     s.Arm("20261129180100", "20261129180000")
     AssertEqual(s.RemainingSeconds("20261129180045"), 15)
@@ -54,7 +58,7 @@ try {
     ; Accessible status prefixes.
     AssertEqual(FormatScheduleStatus("Ready.", true), "[Dry run] Ready.")
     AssertEqual(FormatScheduleStatus("Armed.", false, "Focus box."), "[Live key] Armed. Focus box.")
-    FileAppend("Schedule tests passed (26 assertions).\n", "*")
+    FileAppend("Schedule tests passed (28 assertions).\n", "*")
     ExitApp(0)
 } catch as err {
     FileAppend(err.Message "\n", "**")
